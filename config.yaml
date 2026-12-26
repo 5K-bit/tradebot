@@ -553,7 +553,26 @@ logging:
 # ------------------------------------------------------------
 safety:
   # LIVE needs BOTH of these. default_mode: LIVE on its own still runs
-  # PAPER — the engine degrades rather than trading by accident.
+  # PAPER - the engine degrades rather than trading by accident.
+  #
+  # default_mode also takes ASK, which makes the bot ask at startup instead of
+  # running a mode fixed here:
+  #
+  #   PAPER   decisions logged, nothing sent to the broker
+  #   DEMO    real orders to the demo account - real fills, fake money
+  #   LIVE    real orders with REAL MONEY
+  #
+  # Enter chooses PAPER, so the reflex answer is the harmless one. The menu can
+  # only move toward safety: PAPER and DEMO are always offered because neither
+  # can lose anything (DEMO forces require_demo_account below, so a terminal on
+  # a real account aborts the run), and LIVE appears only when this file already
+  # permits real money - live_trading_enabled true AND require_demo_account
+  # false. So real money still takes a deliberate edit here, which --mode cannot
+  # bypass either.
+  #
+  # ASK needs a terminal. Started from a service or a scheduler it refuses
+  # rather than blocking for ever on a prompt nobody can see; pass
+  # --mode paper|demo|live there.
   default_mode: PAPER
   live_trading_enabled: false
 

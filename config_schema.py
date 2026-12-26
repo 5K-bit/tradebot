@@ -191,8 +191,18 @@ def check_safety(cfg: dict, norm: Normalised) -> list:
 
 
 def describe_mode(norm: Normalised) -> str:
+    """
+    One line saying what this run can do, for the console and the trade log.
+
+    DEMO and LIVE are told apart because the difference is the whole point: both
+    send real orders and only one can lose money, and a run that says "real
+    money" when the demo guard is holding would frighten an operator off a
+    harmless session - or, far worse, be shrugged at on the day it is true.
+    """
     if norm.mode == MODE_LIVE and norm.live_enabled:
-        return "LIVE - orders go to the broker with real money"
+        if norm.require_demo:
+            return "DEMO - real orders to the demo account, no real money"
+        return "LIVE - real orders with REAL MONEY"
     if norm.mode == MODE_LIVE:
         return ("LIVE requested but safety.live_trading_enabled is not true - "
                 "running in PAPER")

@@ -16,6 +16,11 @@
         .\run.ps1 -Bot       # run trader.py
         .\run.ps1 -NoLogin   # skip credentials, use the account MT5 has open
 
+    With safety.default_mode: ASK in config.yaml the bot asks whether to run
+    PAPER, DEMO or LIVE. -Mode answers it in advance:
+
+        .\run.ps1 -Bot -Mode demo    # real orders, demo account, no prompt
+
     The account number and server are remembered in account.local.txt, which
     is not tracked by git. The password never is.
 #>
@@ -24,7 +29,9 @@ param(
     [switch] $Bot,
     [switch] $NoLogin,
     [string] $Login,
-    [string] $Server
+    [string] $Server,
+    [ValidateSet('paper', 'demo', 'live')]
+    [string] $Mode
 )
 
 $ErrorActionPreference = 'Stop'
@@ -103,7 +110,13 @@ $logs -split "`n" | ForEach-Object { if ($_.Trim()) { Write-Host "       $($_.Tr
 # 5. Go.
 if ($Bot) {
     Write-Host "[run] starting trader.py - Ctrl+C to stop" -ForegroundColor Green
-    & python trader.py
+    if ($Mode) {
+        & python trader.py --mode $Mode
+    } else {
+        # No --mode, so config.yaml decides: a fixed default_mode runs straight
+        # through, and ASK asks here, on this console.
+        & python trader.py
+    }
 } else {
     Write-Host "[run] running preflight.py - checks only, no orders are sent" -ForegroundColor Green
     & python preflight.py
