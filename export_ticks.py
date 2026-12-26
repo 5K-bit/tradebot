@@ -33,8 +33,17 @@ from datetime import date, datetime, timedelta, timezone
 from heapq import merge
 from pathlib import Path
 
-import MetaTrader5 as mt5
 import yaml
+
+# Guarded the way preflight.py guards it: the package is Windows-only, and a
+# traceback is a poor way to say so. Kept out of the sorted block above on
+# purpose, since it has to be able to fail.
+try:
+    import MetaTrader5 as mt5
+except ImportError:
+    print("MetaTrader5 is not installed. On Windows:  pip install MetaTrader5")
+    print("The package is Windows-only and needs the MT5 terminal on this machine.")
+    sys.exit(1)
 
 import config_schema as schema
 from mt5_connector import MT5Connector
