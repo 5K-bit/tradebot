@@ -17,7 +17,9 @@ break-even and trailing steps react on M5 timing rather than M15.
 Run with:  python3 trader.py
 Stop with: Ctrl+C (does NOT auto-close open positions — see README)
 """
+import argparse
 import json
+import sys
 import time
 import traceback
 from datetime import datetime, timezone
@@ -27,18 +29,19 @@ import MetaTrader5 as mt5
 import yaml
 
 import config_schema as schema
-from branding import print_banner
 import indicators
+import mode_select
 import protection as protection_mod
 import regime as regime_mod
 import scoring
 import sessions
 import setups
 import trade_management as tm
+from branding import print_banner
+from journal import TradeJournal, identity
 from mt5_connector import MT5Connector
 from risk_manager import RiskManager
 from state import JsonState
-from journal import TradeJournal, identity
 
 TIMEFRAME_MAP = {
     "M1": mt5.TIMEFRAME_M1, "M5": mt5.TIMEFRAME_M5, "M15": mt5.TIMEFRAME_M15,
@@ -446,9 +449,30 @@ class Lathe:
         return ordered[mid] if len(ordered) % 2 else (ordered[mid - 1] + ordered[mid]) / 2
 
 
-def main():
+def parse_args(argv=None):
+    ap = argparse.ArgumentParser(
+        description="Run Lathe. With safety.default_mode: ASK in config.yaml, "
+                    "the bot asks which mode to run unless --mode says.")
+    ap.add_argument("--mode", choices=["paper", "demo", "live"],
+                    help="skip the prompt and run this mode. Required when "
+                         "default_mode is ASK and there is no terminal.")
+    return ap.parse_args(argv)
 
+
+def main(argv=()):
+
+    args = parse_args(argv)
     cfg = load_config()
+
+    # Settled before validate_config, so the engine only ever sees a concrete
+    # mode and nothing downstream has to know a prompt happened.
+    try:
+        cfg = mode_select.resolve(cfg, requested=args.mode,
+                                  stdin=sys.stdin, out=sys.stdout)
+    except mode_select.ModeError as e:
+        print(f"[lathe] {e}")
+        return 2
+
     norm = validate_config(cfg)
 
     print_banner("TRADER / " + schema.describe_mode(norm))
@@ -534,6 +558,6 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main(sys.argv[1:]))
 
 

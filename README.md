@@ -271,6 +271,38 @@ do not, and are yours to set deliberately.
 The guard lives on the connector, so there is exactly one place an order can
 escape and one place to test it.
 
+#### Being asked at startup
+
+Set `safety.default_mode: ASK` and the bot asks which mode to run instead of
+taking one from the file:
+
+```
+How should this run trade?
+
+  1) PAPER - decisions logged, nothing sent to the broker (default)
+  2) DEMO  - real orders to the DEMO account: real fills, fake money
+
+Choose 1-2, or press Enter for PAPER:
+```
+
+Enter chooses PAPER, so the reflex answer is the harmless one.
+
+**The menu can only move toward safety.** PAPER and DEMO are always offered,
+because neither can lose anything: DEMO forces `require_demo_account`, so a
+terminal sitting on a real account aborts the run rather than trading it. LIVE
+appears only when the file already permits real money — `live_trading_enabled:
+true` **and** `require_demo_account: false` — and then asks for the word `LIVE`
+to be typed in full. Real money therefore still takes a deliberate edit to
+`config.yaml`, which `--mode` cannot bypass either.
+
+`ASK` needs a terminal. Started from a service or a scheduler it refuses rather
+than blocking for ever on a prompt nobody can see, so name the mode instead:
+
+```
+python trader.py --mode demo        # or paper, or live
+.\run.ps1 -Bot -Mode demo          # same thing on Windows
+```
+
 ## Tests
 
 ```bash

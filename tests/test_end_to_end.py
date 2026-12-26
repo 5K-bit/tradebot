@@ -3,6 +3,7 @@ Drives the real main() loop against the fake terminal: a session opening and
 closing, a terminal outage, the kill switches, and what ends up in the trade
 log and state file.
 """
+import io
 import json
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -216,3 +217,104 @@ def test_main_refuses_to_start_live_against_a_real_account(config, monkeypatch, 
         trader.main()
     assert "require_demo_account" in str(e.value)
     assert market.orders == [], "an order was sent before the guard fired"
+
+
+# --- the startup mode prompt ------------------------------------------------
+# Unit tests cover mode_select's own logic. These drive the real main() with the
+# prompt in the way, because the thing worth proving is that a choice made at
+# startup actually reaches the engine - and because a silent mismatch between
+# main() and what it calls has slipped through on this project before.
+
+class Tty(io.StringIO):
+    """
+    Typed answers that claim to be a terminal.
+
+    A plain StringIO reports isatty() False, which is exactly what makes the bot
+    refuse to prompt - so simulating a real terminal means saying so, rather
+    than loosening the check that protects an unattended start.
+    """
+
+    def isatty(self):
+        return True
+
+
+def ask_config(config, **safety):
+    cfg = json.loads(json.dumps(config))        # cheap deep copy
+    cfg["safety"] = {"default_mode": "ASK", "live_trading_enabled": False,
+                     "require_demo_account": True}
+    cfg["safety"].update(safety)
+    return cfg
+
+
+def test_choosing_paper_at_the_prompt_sends_nothing(config, monkeypatch, market):
+    monkeypatch.setattr("sys.stdin", Tty("1\n"))
+    out = run_main(ask_config(config), monkeypatch, market)
+    assert "MODE: PAPER" in out["log"]
+    assert market.orders == []
+
+
+def test_choosing_demo_at_the_prompt_really_sends_orders(config, monkeypatch, market):
+    """
+    The point of DEMO: it is not PAPER. Orders reach the broker, and the log
+    says demo rather than claiming real money.
+    """
+    monkeypatch.setattr("sys.stdin", Tty("2\n"))
+    out = run_main(ask_config(config), monkeypatch, market)
+    assert "MODE: DEMO" in out["log"]
+    assert "no real money" in out["log"]
+
+
+def test_pressing_enter_at_the_prompt_gives_paper(config, monkeypatch, market):
+    monkeypatch.setattr("sys.stdin", Tty("\n"))
+    out = run_main(ask_config(config), monkeypatch, market)
+    assert "MODE: PAPER" in out["log"]
+    assert market.orders == []
+
+
+def test_main_refuses_to_start_when_asked_without_a_terminal(config, monkeypatch,
+                                                             market, capsys):
+    """
+    A service or a cron start must fail loudly, not block for ever on input().
+    Nothing is sent and the poll loop is never entered.
+    """
+    import io
+    monkeypatch.setattr(trader, "load_config", lambda path="config.yaml": ask_config(config))
+    monkeypatch.setattr("sys.stdin", io.StringIO(""))
+    monkeypatch.setattr(trader.time, "sleep",
+                        lambda _s: pytest.fail("main() entered the poll loop"))
+
+    assert trader.main() == 2
+    assert "no terminal" in capsys.readouterr().out
+    assert market.orders == []
+
+
+def test_the_command_line_can_skip_the_prompt(config, monkeypatch, market):
+    """--mode demo is how a scheduled start names its mode without a prompt."""
+    import io
+    monkeypatch.setattr(trader, "load_config", lambda path="config.yaml": ask_config(config))
+    monkeypatch.setattr("sys.stdin", io.StringIO(""))     # nothing to read
+    feed_candles(market, h1=S.h1_uptrend(), m15=S.m15_pullback_to_ema(),
+                 m5=S.m5_full_long_trigger())
+    monkeypatch.setattr(trader.time, "sleep",
+                        lambda _s: (_ for _ in ()).throw(KeyboardInterrupt))
+
+    trader.main(["--mode", "demo"])
+    from conftest import read_log
+    assert "MODE: DEMO" in read_log(config["vault"]["log_path"])
+
+
+def test_the_command_line_cannot_force_live_past_the_file(config, monkeypatch,
+                                                          market, capsys):
+    """
+    --mode live is not a way around config.yaml. If it were, the prompt's
+    refusal to grant real money would be theatre.
+    """
+    import io
+    monkeypatch.setattr(trader, "load_config", lambda path="config.yaml": ask_config(config))
+    monkeypatch.setattr("sys.stdin", io.StringIO(""))
+    monkeypatch.setattr(trader.time, "sleep",
+                        lambda _s: pytest.fail("main() entered the poll loop"))
+
+    assert trader.main(["--mode", "live"]) == 2
+    assert "live_trading_enabled" in capsys.readouterr().out
+    assert market.orders == []

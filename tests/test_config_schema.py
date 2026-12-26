@@ -174,9 +174,23 @@ def test_live_needs_an_explicit_second_switch():
 def test_live_with_the_switch_is_live():
     cfg = grouped(safety__default_mode="LIVE")
     cfg["safety"]["live_trading_enabled"] = True
+    # Without this the demo guard still holds and the run is DEMO, whose
+    # description contains "real money" only as part of "no real money" - so
+    # the assertion below would have passed for the wrong reason.
+    cfg["safety"]["require_demo_account"] = False
     n = cs.normalise(cfg)
     assert cs.effective_mode(n) == cs.MODE_LIVE
-    assert "real money" in cs.describe_mode(n)
+    assert "REAL MONEY" in cs.describe_mode(n)
+
+
+def test_live_against_a_demo_account_is_described_as_demo():
+    """Both send orders; only one can lose anything. The banner must say which."""
+    cfg = grouped(safety__default_mode="LIVE")
+    cfg["safety"]["live_trading_enabled"] = True
+    cfg["safety"]["require_demo_account"] = True
+    described = cs.describe_mode(cs.normalise(cfg))
+    assert described.startswith("DEMO")
+    assert "no real money" in described
 
 
 def test_unknown_mode_is_rejected():
