@@ -34,6 +34,22 @@ python -m whetstone replay --ticks whetstone/examples/ticks.synthetic.csv --conf
 python -m pytest -q
 ```
 
+## Getting real ticks
+
+The bundled example is four synthetic ticks; it demonstrates the format and
+measures nothing. For real data, run `export_ticks.py` on the Windows machine
+with the terminal open:
+
+```
+python export_ticks.py --start 2026-09-01 --end 2026-10-01 \
+                       --commission-per-lot-side 3.5 --out history
+```
+
+It writes `ticks.csv` and `assumptions.json` and prints the replay command. It
+refuses a range that crosses a European DST change, because one dataset carries
+one broker offset. Commission and fees are arguments because the MetaTrader5 API
+does not expose them, and a zero there flatters every result.
+
 The four synthetic ticks intentionally yield **zero trades**: there is no
 indicator warmup. This verifies wiring without fabricating performance. For a
 report-layout demonstration with synthetic closed trades:

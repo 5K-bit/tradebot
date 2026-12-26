@@ -572,9 +572,10 @@ safety:
   # money on purpose.
   require_demo_account: true
 
-  # BACKTEST currently behaves exactly like PAPER — decisions are made against
-  # live data and logged, with no orders sent. There is no historical replay
-  # engine, so it does not backtest anything.
+  # BACKTEST currently behaves exactly like PAPER - decisions are made against
+  # live data and logged, with no orders sent. This mode does not replay
+  # history. Historical replay is a separate tool and is not driven from here:
+  # export ticks with export_ticks.py, then run `python -m whetstone replay`.
   modes: [BACKTEST, PAPER, LIVE]
 
   halt_on:
