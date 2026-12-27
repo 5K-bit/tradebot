@@ -9,8 +9,13 @@
 # unless the dependencies below change.
 
 [build-system]
-# 77 is where a plain SPDX license string is understood; the older table
-# form it replaces is deprecated and unsupported after 2027-02-18.
+# 77 is where a plain SPDX license string is understood; the older table form it
+# replaces is deprecated and unsupported after 2027-02-18. Note that an older
+# setuptools REJECTS the string outright rather than warning, so this needs pip's
+# normal build isolation - `--no-build-isolation` on a system setuptools below 77
+# fails with a schema error about project.license. Nothing in CI builds the
+# package (tests.yml installs requirements; release.yml uses git archive), so
+# this only affects a deliberate no-isolation build.
 requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
