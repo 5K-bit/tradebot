@@ -36,6 +36,7 @@ import regime as regime_mod
 import scoring
 import sessions
 import setups
+import single_instance
 import trade_management as tm
 from branding import print_banner
 from journal import TradeJournal, identity
@@ -477,84 +478,101 @@ def main(argv=()):
 
     print_banner("TRADER / " + schema.describe_mode(norm))
 
-    state = JsonState(norm.state_path)
-    conn = MT5Connector()
-    conn.connect()
-
-    # Which account the bot reaches depends on the terminal, not on this config,
-    # so it can only be checked once connected. Before anything is sent.
-    schema.check_account(norm, conn.is_live_account())
-
-    bot = Lathe(cfg, conn, state, norm=norm)
-    poll_seconds = norm.poll_seconds
-
-    # The mode belongs in the log, not just on the console. Whether a session
-    # could have sent orders is the first thing you want to know when reading
-    # back a day's decisions.
-    banner = schema.describe_mode(norm)
-    print(f"[lathe] mode: {banner}")
-    log_to_vault(bot.vault, f"MODE: {banner}")
-
-    log_to_vault(bot.vault, f"Lathe started. Symbols={norm.symbols} "
-                            f"session={bot.session.describe()} "
-                            f"TFs={cfg['timeframes']}")
-    enabled = ", ".join(bot.enabled_setups) or "none"
-    log_to_vault(bot.vault, f"Setups enabled: {enabled}. Score threshold "
-                            f"{bot.min_score}, trigger must score "
-                            f"{scoring.REQUIRED_TRIGGER_SCORE}.")
-
-    # A sentinel rather than None: starting outside the session is itself worth
-    # recording, and `None != None` would never fire on the first pass.
-    was_open = object()
+    # Before the state file is touched and before connecting. A second bot on
+    # the same state file counts its own trades, so max_trades_per_session and
+    # the drawdown baseline would both stop meaning what they say. A nightly
+    # scheduled run makes that a real possibility: the loop below never exits.
     try:
-        while True:
-            try:
-                if not conn.ensure_connected():
-                    time.sleep(poll_seconds)
-                    continue
+        guard = single_instance.SingleInstance(norm.state_path).acquire()
+    except single_instance.AlreadyRunning as e:
+        print(f"[lathe] {e}")
+        return 2
 
-                now = datetime.now(timezone.utc)
-                account = conn.account_info()
-                bot.protection.observe_equity(account.equity)
+    # Everything below runs inside the guard. Releasing it in the loop's own
+    # finally was not enough: anything that raised between here and the loop -
+    # a refused live account, a terminal that will not connect - skipped the
+    # release and left the lock held for the life of the process.
+    try:
+        state = JsonState(norm.state_path)
+        conn = MT5Connector()
+        conn.connect()
 
-                session_key = bot.session.session_key(now)
-                if session_key != was_open:
-                    log_to_vault(bot.vault, f"Session {'OPEN ' + session_key if session_key else 'CLOSED'}")
-                    was_open = session_key
+        # Which account the bot reaches depends on the terminal, not on this config,
+        # so it can only be checked once connected. Before anything is sent.
+        schema.check_account(norm, conn.is_live_account())
 
+        bot = Lathe(cfg, conn, state, norm=norm)
+        poll_seconds = norm.poll_seconds
+
+        # The mode belongs in the log, not just on the console. Whether a session
+        # could have sent orders is the first thing you want to know when reading
+        # back a day's decisions.
+        banner = schema.describe_mode(norm)
+        print(f"[lathe] mode: {banner}")
+        log_to_vault(bot.vault, f"MODE: {banner}")
+
+        log_to_vault(bot.vault, f"Lathe started. Symbols={norm.symbols} "
+                                f"session={bot.session.describe()} "
+                                f"TFs={cfg['timeframes']}")
+        enabled = ", ".join(bot.enabled_setups) or "none"
+        log_to_vault(bot.vault, f"Setups enabled: {enabled}. Score threshold "
+                                f"{bot.min_score}, trigger must score "
+                                f"{scoring.REQUIRED_TRIGGER_SCORE}.")
+
+        # A sentinel rather than None: starting outside the session is itself worth
+        # recording, and `None != None` would never fire on the first pass.
+        was_open = object()
+        try:
+            while True:
                 try:
-                    bot.reconcile_closed_trades(session_key, now)
-                except RuntimeError as e:
-                    log_to_vault(bot.vault, f"RECONCILIATION BLOCKED: {e}")
-                bot.manage_open_positions(now)
-                bot.expire_stale_orders(now)
+                    if not conn.ensure_connected():
+                        time.sleep(poll_seconds)
+                        continue
 
-                if bot.risk.check_kill_switch(account.equity) or session_key is None:
-                    time.sleep(poll_seconds)
-                    continue
+                    now = datetime.now(timezone.utc)
+                    account = conn.account_info()
+                    bot.protection.observe_equity(account.equity)
 
-                cursor_before = dict(bot.bar_cursor)
-                for symbol in cfg["symbols"]:
+                    session_key = bot.session.session_key(now)
+                    if session_key != was_open:
+                        log_to_vault(bot.vault, f"Session {'OPEN ' + session_key if session_key else 'CLOSED'}")
+                        was_open = session_key
+
                     try:
-                        bot.evaluate(symbol, session_key, account, now)
-                    except Exception as e:
-                        log_decision(bot.vault, symbol, "ERROR", str(e))
-                        traceback.print_exc()
-                if bot.bar_cursor != cursor_before:
-                    state.set(last_bar_time=bot.bar_cursor)
+                        bot.reconcile_closed_trades(session_key, now)
+                    except RuntimeError as e:
+                        log_to_vault(bot.vault, f"RECONCILIATION BLOCKED: {e}")
+                    bot.manage_open_positions(now)
+                    bot.expire_stale_orders(now)
 
-            except KeyboardInterrupt:
-                raise
-            except Exception as e:
-                log_to_vault(bot.vault, f"CYCLE ERROR: {e}")
-                traceback.print_exc()
+                    if bot.risk.check_kill_switch(account.equity) or session_key is None:
+                        time.sleep(poll_seconds)
+                        continue
 
-            time.sleep(poll_seconds)
+                    cursor_before = dict(bot.bar_cursor)
+                    for symbol in cfg["symbols"]:
+                        try:
+                            bot.evaluate(symbol, session_key, account, now)
+                        except Exception as e:
+                            log_decision(bot.vault, symbol, "ERROR", str(e))
+                            traceback.print_exc()
+                    if bot.bar_cursor != cursor_before:
+                        state.set(last_bar_time=bot.bar_cursor)
 
-    except KeyboardInterrupt:
-        log_to_vault(bot.vault, "Lathe stopped by user (Ctrl+C). Open positions NOT auto-closed.")
+                except KeyboardInterrupt:
+                    raise
+                except Exception as e:
+                    log_to_vault(bot.vault, f"CYCLE ERROR: {e}")
+                    traceback.print_exc()
+
+                time.sleep(poll_seconds)
+
+        except KeyboardInterrupt:
+            log_to_vault(bot.vault, "Lathe stopped by user (Ctrl+C). Open positions NOT auto-closed.")
+        finally:
+            conn.shutdown()
     finally:
-        conn.shutdown()
+        guard.release()
 
 
 if __name__ == "__main__":

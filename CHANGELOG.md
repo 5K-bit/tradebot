@@ -15,6 +15,9 @@ All notable changes to this project are documented here. The format follows
 - `pyproject.toml`, so `python -m pip install -e .` puts `whetstone` and `lathe-export` on the PATH and they run from any directory. Editable, so `git pull` updates them. `tests/test_packaging.py` keeps the module list complete, because a root module left out of it installs cleanly and then fails on first use.
 - `lathe-export` falls back to the `config.yaml` beside the code when the current directory has none, and prints which file it used. On the PATH, a bare default of `config.yaml` otherwise means whatever folder the shell is standing in.
 
+- `schedule_lathe.ps1` registers the nightly run and a morning review as Windows scheduled tasks, and `-Remove` takes them away again. The start time is computed from `config.yaml` by `schedule_times.py` rather than hardcoded: Task Scheduler fires at a local wall-clock time while the session is defined in New York, so a fixed "21:55" is right in one timezone and hours wrong in every other. It also reports the date the two zones stop lining up, because the United States and Europe change for daylight saving a fortnight apart and a weekly trigger cannot follow that.
+- `single_instance.py` stops a second bot running against the same state file. Nothing prevented it before, and a nightly schedule makes it likely, because the loop never exits on its own. Two bots each count their own trades, so `max_trades_per_session` would have become six and the drawdown baseline would have been measured from a figure the other process moved.
+
 ### Fixed
 
 - `describe_mode` reported DEMO as "orders go to the broker with real money". With the demo guard holding that is false; DEMO and LIVE are now described distinctly. The existing test passed either way, because "no real money" contains "real money", and is now precise.

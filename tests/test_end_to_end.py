@@ -12,6 +12,7 @@ import pytest
 import scenarios as S
 from conftest import IN_SESSION_UTC, feed_candles
 
+import single_instance
 import trader
 
 START = datetime.fromisoformat(IN_SESSION_UTC)
@@ -318,3 +319,39 @@ def test_the_command_line_cannot_force_live_past_the_file(config, monkeypatch,
     assert trader.main(["--mode", "live"]) == 2
     assert "live_trading_enabled" in capsys.readouterr().out
     assert market.orders == []
+
+
+# --- one bot at a time -------------------------------------------------------
+# A nightly scheduled run cannot see that last night's is still going: the loop
+# never exits on its own. Two bots on one state file each count their own
+# trades, so max_trades_per_session and the drawdown baseline stop holding.
+
+def test_a_second_bot_on_the_same_state_file_refuses_to_start(config, monkeypatch, capsys):
+    monkeypatch.setattr(trader, "load_config", lambda path="config.yaml": config)
+    with single_instance.SingleInstance(config["state"]["path"]):
+        assert trader.main() == 2
+    out = capsys.readouterr().out
+    assert "already running" in out
+    assert "limits would not hold" in out
+
+
+def test_it_never_reaches_the_terminal_when_refused(config, monkeypatch):
+    """
+    The refusal comes before connecting, so a second run cannot touch the
+    account at all - not even to read it.
+    """
+    monkeypatch.setattr(trader, "load_config", lambda path="config.yaml": config)
+
+    def explode():
+        raise AssertionError("connected despite another bot holding the lock")
+
+    monkeypatch.setattr(trader.MT5Connector, "connect", lambda self: explode())
+    with single_instance.SingleInstance(config["state"]["path"]):
+        assert trader.main() == 2
+
+
+def test_the_lock_is_free_again_after_a_clean_run(config, monkeypatch, market):
+    """The next night has to be able to start."""
+    run_main(config, monkeypatch, market)
+    with single_instance.SingleInstance(config["state"]["path"]):
+        pass            # would raise AlreadyRunning if the run had kept it

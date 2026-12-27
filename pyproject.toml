@@ -41,6 +41,8 @@ packages = ["whetstone"]
 py-modules = [
     "branding", "config_schema", "export_ticks", "indicators", "journal",
     "mode_select", "mt5_connector", "preflight", "protection", "regime",
-    "risk_manager", "scoring", "sessions", "setups", "state",
+    "risk_manager", "schedule_times", "scoring", "sessions", "setups",
+    "single_instance",
+    "state",
     "trade_management", "trader",
 ]

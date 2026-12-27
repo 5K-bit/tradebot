@@ -156,6 +156,31 @@ on your PATH, so they work from any directory. It is an editable install, so
 `git pull` updates them. Without it, `python -m whetstone` and
 `python export_ticks.py` work from the repository root as before.
 
+## Running it nightly
+
+```
+.\schedule_lathe.ps1                # paper: decisions logged, no orders
+.\schedule_lathe.ps1 -Mode demo     # real orders to the demo account
+.\schedule_lathe.ps1 -Remove        # take the tasks away
+```
+
+Registers two Windows scheduled tasks: the bot shortly before the session
+opens, Sunday to Thursday, and a review of the closed-trade journal on weekday
+mornings. The start time is worked out from `session` in `config.yaml`, not
+hardcoded - Task Scheduler fires at a local wall-clock time and the session is
+defined in New York time, so the script prints both and warns you about the
+fortnight each spring when the two zones are an hour out of step.
+
+Two things it cannot do for you. It does not start MetaTrader 5: if the
+terminal is closed or signed out when the task fires, the run stops with an
+error and nothing trades that night. And because a scheduled task has no
+keyboard, it runs with `-NoLogin` and uses whichever account the terminal
+already has open - which is why `safety.require_demo_account` matters.
+
+Only one bot runs at a time. A second one on the same `state.path` refuses to
+start, because two would each count their own trades and your per-session
+limits would stop meaning anything.
+
 ## Run
 
 LATHE displays a Blackfong terminal banner at trader and preflight startup,
