@@ -279,7 +279,8 @@ checking against the terminal's chart.
 
 The remaining operational dependencies are therefore to run that export against
 a real terminal, replay a real dataset, and compare decisions and fills against
-Windows/MT5 demo. A dataset exported from MetaQuotes-Demo will overstate
+Windows/MT5 demo. [docs/first-replay-run.md](../docs/first-replay-run.md) is the
+runbook for the first two. A dataset exported from MetaQuotes-Demo will overstate
 results, because that feed's spread is synthetic; treat such a run as an
 optimistic ceiling rather than a forecast. There is no model connection left to
 configure.

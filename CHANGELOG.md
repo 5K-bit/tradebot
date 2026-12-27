@@ -11,6 +11,7 @@ All notable changes to this project are documented here. The format follows
 - `export_ticks.py`: exports real bid/ask tick history and a per-symbol cost manifest from MetaTrader5 into the format `whetstone replay` consumes. Corrects the broker's clock to UTC, refuses a range crossing a European DST change, and refuses a cross rate rather than approximating it. Commission, fees and slippage are explicit arguments, because the API cannot report them and a silent zero would flatter every result. Its MetaTrader5 calls are not exercised by the suite.
 - `safety.default_mode: ASK`, which asks at startup whether to run PAPER, DEMO or LIVE instead of taking a fixed mode from the file. Enter chooses PAPER. The menu can move toward safety but never away from it: DEMO forces `require_demo_account`, and LIVE is offered only when the config already permits real money and then requires the word typed in full. Started without a terminal it refuses and names `--mode`, rather than blocking on `input()`.
 - `--mode paper|demo|live` on `trader.py`, and `-Mode` on `run.ps1` (untested PowerShell).
+- `docs/first-replay-run.md`: runbook for the first real export and replay, including the warm-up the engine needs, the DST-safe date windows, and why a MetaQuotes-Demo dataset overstates results.
 
 ### Fixed
 
