@@ -9,7 +9,9 @@
 # unless the dependencies below change.
 
 [build-system]
-requires = ["setuptools>=68"]
+# 77 is where a plain SPDX license string is understood; the older table
+# form it replaces is deprecated and unsupported after 2027-02-18.
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -17,7 +19,7 @@ name = "lathe"
 version = "0.1.0"
 description = "Lathe trading bot and the Whetstone research tools"
 requires-python = ">=3.10"
-license = { text = "Apache-2.0" }
+license = "Apache-2.0"
 # MetaTrader5 is deliberately absent: it is Windows-only, and the research
 # tools neither import it nor need it. requirements.txt carries it for the bot.
 # tzdata because sessions.py asks zoneinfo for America/New_York and Windows
