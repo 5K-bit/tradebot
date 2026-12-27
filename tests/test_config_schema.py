@@ -6,12 +6,13 @@ maps one to the other and refuses settings that would leave the bot running but
 never trading — which is the failure mode that looks like success.
 """
 import copy
+from pathlib import Path
 
 import pytest
 import yaml
+from conftest import BASE_CONFIG
 
 import config_schema as cs
-from conftest import BASE_CONFIG
 
 # The grouped layout, as written by hand.
 GROUPED = yaml.safe_load("""
@@ -326,8 +327,10 @@ def test_validate_config_refuses_the_dangerous_values():
 
 
 def test_validate_config_accepts_the_shipped_config():
-    import yaml
     from pathlib import Path
+
+    import yaml
+
     import trader
     cfg = yaml.safe_load((Path(__file__).resolve().parent.parent / "config.yaml").read_text())
     norm = trader.validate_config(cfg)
@@ -390,3 +393,35 @@ def test_auto_with_nothing_derived_falls_back_to_utc():
     cfg = grouped(broker__utc_offset_hours="auto")
     r = cs.risk_config(cfg, cs.normalise(cfg), offset_override=None)
     assert r.broker_utc_offset_hours == 0.0
+
+
+# --- finding the config from any directory ------------------------------------
+# Every command installed on PATH (lathe, lathe-export) runs from wherever the
+# shell is standing, so a bare "config.yaml" cannot be opened directly.
+
+def test_a_config_in_the_current_directory_is_preferred(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "config.yaml").write_text("symbols: [EURUSD]\n", encoding="utf-8")
+    assert cs.resolve_config() == (tmp_path / "config.yaml").resolve()
+
+
+def test_the_repository_config_is_found_from_an_unrelated_directory(tmp_path, monkeypatch):
+    """
+    The case the function exists for. `lathe` run from the home directory used
+    to die with FileNotFoundError, which made the command useless anywhere but
+    the repository - the one thing putting it on PATH was meant to fix.
+    """
+    monkeypatch.chdir(tmp_path)
+    assert not (tmp_path / "config.yaml").exists()
+    found = cs.resolve_config()
+    assert found.name == "config.yaml"
+    assert found.parent == Path(cs.__file__).resolve().parent
+
+
+def test_a_missing_config_names_both_places_it_looked(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    with pytest.raises(SystemExit) as caught:
+        cs.resolve_config("not-a-real-config.yaml")
+    message = str(caught.value)
+    assert str(tmp_path) in message
+    assert "beside the code" in message

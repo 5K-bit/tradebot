@@ -159,25 +159,9 @@ def write_rows(rows, path: Path, digits: dict) -> int:
 
 # --- the terminal half ------------------------------------------------------
 
-def resolve_config(path: str) -> Path:
-    """
-    Find the config, whether or not the shell is standing in the repository.
-
-    Installed on PATH as `lathe-export`, this command runs from anywhere, and
-    then a default of "config.yaml" quietly means "a file in whatever folder I
-    happen to be in" - which is either missing or, worse, somebody else's. So a
-    name that does not resolve against the current directory is tried next to
-    the code, and the caller prints whichever won.
-    """
-    here = Path(path)
-    if here.exists():
-        return here.resolve()
-    beside = Path(__file__).resolve().parent / path
-    if beside.exists():
-        return beside
-    raise SystemExit(
-        f"cannot find {path!r}, either in {Path.cwd()} or beside the code in "
-        f"{Path(__file__).resolve().parent}. Pass --config with a full path.")
+# Lives in config_schema so trader.py shares it: every command installed on
+# PATH has the same problem, and two copies would drift.
+resolve_config = schema.resolve_config
 
 
 def parse_day(text: str) -> datetime:

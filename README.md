@@ -151,8 +151,18 @@ Optional, and worth it if you would rather not `cd` here first:
 python -m pip install -e .
 ```
 
-That puts `whetstone` (research and replay) and `lathe-export` (tick exporter)
-on your PATH, so they work from any directory. It is an editable install, so
+That puts three commands on your PATH, so they work from any directory:
+
+| Command | What it is |
+|---|---|
+| `lathe` | the bot itself (`lathe --mode paper`) |
+| `lathe-export` | the tick exporter |
+| `whetstone` | research and replay (`whetstone demo --out run`, `whetstone review --input ...`) |
+
+Each `whetstone` subcommand needs arguments - `whetstone --help` lists them.
+`lathe` runs the bot but skips the checks `run.ps1` does first (that MetaTrader 5
+is running, that your packages are present), so `.\run.ps1 -Bot` is still the
+safer way in; `lathe` is the quick one. It is an editable install, so
 `git pull` updates them. Without it, `python -m whetstone` and
 `python export_ticks.py` work from the repository root as before.
 

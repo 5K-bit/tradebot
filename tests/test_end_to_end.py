@@ -5,6 +5,7 @@ log and state file.
 """
 import io
 import json
+import sys
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -355,3 +356,41 @@ def test_the_lock_is_free_again_after_a_clean_run(config, monkeypatch, market):
     run_main(config, monkeypatch, market)
     with single_instance.SingleInstance(config["state"]["path"]):
         pass            # would raise AlreadyRunning if the run had kept it
+
+
+# --- the `lathe` console script ----------------------------------------------
+
+def test_the_lathe_command_passes_the_flags_through(monkeypatch):
+    """
+    The whole point of cli(): without it, --mode would never reach main().
+    """
+    seen = {}
+
+    def record(argv=()):
+        seen["argv"] = argv
+        return 0
+
+    monkeypatch.setattr(trader, "main", record)
+    monkeypatch.setattr(sys, "argv", ["lathe", "--mode", "paper"])
+    assert trader.cli() == 0
+    assert seen["argv"] == ["--mode", "paper"]
+
+
+def test_the_lathe_command_passes_no_flags_when_given_none(monkeypatch):
+    seen = {}
+
+    def record(argv=()):
+        seen["argv"] = argv
+        return 0
+
+    monkeypatch.setattr(trader, "main", record)
+    monkeypatch.setattr(sys, "argv", ["lathe"])
+    assert trader.cli() == 0
+    assert seen["argv"] == []
+
+
+def test_the_lathe_command_returns_the_exit_code(monkeypatch):
+    """A refused mode or a second bot must still exit non-zero through here."""
+    monkeypatch.setattr(trader, "main", lambda argv=(): 2)
+    monkeypatch.setattr(sys, "argv", ["lathe"])
+    assert trader.cli() == 2

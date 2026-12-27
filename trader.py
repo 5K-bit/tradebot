@@ -66,8 +66,10 @@ CANDLE_COUNT = 400
 
 
 def load_config(path: str = "config.yaml") -> dict:
-    with open(path) as f:
-        return yaml.safe_load(f)
+    # Resolved rather than opened straight: installed as `lathe`, the bot runs
+    # from any directory, and a bare "config.yaml" would be looked for wherever
+    # the shell happens to be standing.
+    return yaml.safe_load(schema.resolve_config(path).read_text(encoding="utf-8"))
 
 
 def resolve_pip(cfg: dict, symbol: str) -> tuple[float, float]:
@@ -575,7 +577,21 @@ def main(argv=()):
         guard.release()
 
 
+def cli():
+    """
+    Entry point for the `lathe` command.
+
+    setuptools generates a wrapper that calls this with no arguments, so the
+    command line has to be read here rather than by main(). main() defaults to
+    no arguments on purpose - that is what keeps pytest's own argv out of the
+    tests - so pointing the console script straight at it would have dropped
+    every flag without a word: `lathe --mode paper` would have run in whichever
+    mode config.yaml names, which is the exact mistake --mode exists to stop.
+    """
+    return main(sys.argv[1:])
+
+
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    sys.exit(cli())
 
 

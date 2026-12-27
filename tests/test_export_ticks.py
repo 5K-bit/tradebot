@@ -219,4 +219,6 @@ def test_a_config_that_exists_nowhere_names_both_places_it_looked(tmp_path, monk
     message = str(caught.value)
     assert str(tmp_path) in message                 # where you are
     assert "beside the code" in message             # and where else it tried
-    assert "--config" in message                    # and how to settle it
+    assert "full path" in message                   # and how to settle it
+    # Not "--config": the resolver is shared with `lathe`, which has no such
+    # flag, so the message has to make sense for every command that uses it.

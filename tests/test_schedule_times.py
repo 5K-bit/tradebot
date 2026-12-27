@@ -8,8 +8,6 @@ weekly trigger cannot follow.
 """
 from datetime import date
 
-import pytest
-
 import schedule_times as st
 
 NY = "America/New_York"

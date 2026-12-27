@@ -29,6 +29,10 @@ dependencies = ["numpy>=1.26", "PyYAML>=6.0", "tzdata>=2024.1"]
 [project.scripts]
 whetstone = "whetstone.__main__:main"
 lathe-export = "export_ticks:main"
+# trader:cli, never trader:main - see cli()'s docstring. The generated wrapper
+# passes no arguments, and main() defaults to none, so the script would have
+# started in the config's mode and ignored --mode entirely.
+lathe = "trader:cli"
 
 [tool.setuptools]
 packages = ["whetstone"]
