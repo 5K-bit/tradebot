@@ -143,6 +143,19 @@ HOLD, not a BUY.
 > (25+20+20+15+0+10 = 90, and 25+20+20+12+10+8 = 95 matching its
 > `"score_total": 95`). Both are encoded as tests in `test_scoring.py`.
 
+## Install
+
+Optional, and worth it if you would rather not `cd` here first:
+
+```
+python -m pip install -e .
+```
+
+That puts `whetstone` (research and replay) and `lathe-export` (tick exporter)
+on your PATH, so they work from any directory. It is an editable install, so
+`git pull` updates them. Without it, `python -m whetstone` and
+`python export_ticks.py` work from the repository root as before.
+
 ## Run
 
 LATHE displays a Blackfong terminal banner at trader and preflight startup,

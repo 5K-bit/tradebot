@@ -30,13 +30,30 @@ cd $HOME\tradebot
 git pull
 ```
 
-`export_ticks.py` and `mode_select.py` should now be present.
+`export_ticks.py`, `mode_select.py` and `pyproject.toml` should now be present.
 
-## 1. Install the replay dependencies
+Pull only when you mean to. The commands below work from anywhere once
+installed, but syncing code is worth keeping a deliberate act - particularly
+before a session that could place orders.
+
+## 1. Install, once
 
 ```
-python -m pip install -r whetstone\requirements-replay.txt
+python -m pip install -e .
 ```
+
+This is the only step you repeat never. It installs the dependencies and puts
+two commands on your PATH, so they work from any directory:
+
+- `whetstone` - the research and replay tool
+- `lathe-export` - the tick exporter
+
+The `-e` is an editable install: the commands point at this working copy, so
+`git pull` updates them and there is nothing to reinstall unless the
+dependencies change.
+
+Everything below uses those commands. `python -m whetstone` and
+`python export_ticks.py` still work from inside the repository if you prefer.
 
 ## 2. Prove the plumbing on three days first
 
@@ -44,7 +61,7 @@ Do not start with a month. A short range costs a minute and catches the two
 things that actually go wrong: missing tick history, and a misread clock.
 
 ```
-python export_ticks.py --start 2026-12-21 --end 2026-12-24 --commission-per-lot-side 0 --out history-smoke
+lathe-export --start 2026-12-21 --end 2026-12-24 --commission-per-lot-side 0 --out history-smoke
 ```
 
 **Check the line that reads `first tick (UTC)`.** Open the EURUSD M5 chart in
@@ -61,7 +78,7 @@ each symbol's chart, scroll back past the start date, and run it again.
 ## 3. Export the real range
 
 ```
-python export_ticks.py --start 2026-11-01 --end 2026-12-27 --commission-per-lot-side 0 --out history
+lathe-export --start 2026-11-01 --end 2026-12-27 --commission-per-lot-side 0 --out history
 ```
 
 Three things about the arguments:
@@ -82,7 +99,7 @@ Three things about the arguments:
 The exporter prints the exact command. It looks like this:
 
 ```
-python -m whetstone replay --ticks history\ticks.csv --config config.yaml --assumptions history\assumptions.json --out history\replay --start 2026-11-01T00:00:00+00:00 --end 2026-12-27T00:00:00+00:00
+whetstone replay --ticks history\ticks.csv --config config.yaml --assumptions history\assumptions.json --out history\replay --start 2026-11-01T00:00:00+00:00 --end 2026-12-27T00:00:00+00:00
 ```
 
 **The first few days of any export are warm-up and produce no decisions.** The
@@ -90,6 +107,16 @@ engine needs 60 H1 bars before it will evaluate anything, which is 60 market
 hours, so about 3.5 calendar days. That is why the export above starts well
 before the period worth looking at. Nothing is wrong if the early part of the
 window is silent.
+
+## A note on paths
+
+The commands run from any directory, but the *files* you name are still
+relative to wherever you are standing. `--out history` writes a `history`
+folder beside you, not in the repository. Use full paths if that matters.
+
+The one exception is `lathe-export`'s `--config`, which falls back to the
+`config.yaml` next to the code when the current directory has none. It prints
+which file it used on the first line, so there is no guessing.
 
 ## 5. Read the result
 

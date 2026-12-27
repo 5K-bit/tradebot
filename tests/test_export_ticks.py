@@ -6,6 +6,7 @@ the real loader and the real manifest check.
 """
 import json
 from datetime import datetime, timezone
+from pathlib import Path
 
 import pytest
 
@@ -189,3 +190,33 @@ def test_two_runs_of_one_export_agree(tmp_path, config):
     first = run_replay(ticks_path, *args)
     second = run_replay(ticks_path, *args)
     assert first == second
+
+
+# --- finding the config from anywhere ---------------------------------------
+# lathe-export is on PATH, so it runs from any directory, and a default of
+# "config.yaml" would otherwise mean whatever file the shell happens to be
+# standing next to.
+
+def test_a_config_in_the_current_directory_wins(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "config.yaml").write_text("symbols: [EURUSD]\n", encoding="utf-8")
+    assert ex.resolve_config("config.yaml") == (tmp_path / "config.yaml").resolve()
+
+
+def test_the_repository_config_is_found_from_an_unrelated_directory(tmp_path, monkeypatch):
+    """The case the whole function exists for: cwd has no config.yaml."""
+    monkeypatch.chdir(tmp_path)
+    assert not (tmp_path / "config.yaml").exists()
+    found = ex.resolve_config("config.yaml")
+    assert found.name == "config.yaml"
+    assert found.parent == Path(ex.__file__).resolve().parent
+
+
+def test_a_config_that_exists_nowhere_names_both_places_it_looked(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    with pytest.raises(SystemExit) as caught:
+        ex.resolve_config("not-a-real-config.yaml")
+    message = str(caught.value)
+    assert str(tmp_path) in message                 # where you are
+    assert "beside the code" in message             # and where else it tried
+    assert "--config" in message                    # and how to settle it

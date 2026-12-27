@@ -159,6 +159,27 @@ def write_rows(rows, path: Path, digits: dict) -> int:
 
 # --- the terminal half ------------------------------------------------------
 
+def resolve_config(path: str) -> Path:
+    """
+    Find the config, whether or not the shell is standing in the repository.
+
+    Installed on PATH as `lathe-export`, this command runs from anywhere, and
+    then a default of "config.yaml" quietly means "a file in whatever folder I
+    happen to be in" - which is either missing or, worse, somebody else's. So a
+    name that does not resolve against the current directory is tried next to
+    the code, and the caller prints whichever won.
+    """
+    here = Path(path)
+    if here.exists():
+        return here.resolve()
+    beside = Path(__file__).resolve().parent / path
+    if beside.exists():
+        return beside
+    raise SystemExit(
+        f"cannot find {path!r}, either in {Path.cwd()} or beside the code in "
+        f"{Path(__file__).resolve().parent}. Pass --config with a full path.")
+
+
 def parse_day(text: str) -> datetime:
     """
     A bare date means midnight UTC; a full timestamp is taken as given.
@@ -225,7 +246,9 @@ def main() -> int:
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
 
-    cfg = yaml.safe_load(Path(args.config).read_text(encoding="utf-8"))
+    config_path = resolve_config(args.config)
+    print(f"[export] config: {config_path}")
+    cfg = yaml.safe_load(config_path.read_text(encoding="utf-8"))
     symbols = args.symbols or cfg.get("symbols") or []
     if not symbols:
         raise SystemExit("no symbols given and none in the config")
@@ -247,7 +270,7 @@ def main() -> int:
     pinned = schema.broker_offset(cfg)
     if pinned is not None and float(pinned) != float(broker_offset):
         raise SystemExit(
-            f"broker.utc_offset_hours in {args.config} says {pinned:+.0f} but "
+            f"broker.utc_offset_hours in {config_path} says {pinned:+.0f} but "
             f"the server reports {broker_offset:+.0f}, and whetstone refuses a "
             f"dataset that disagrees with its config. Set it to 'auto' (it is "
             f"derived at runtime anyway) or correct it to {broker_offset:+.0f}.")
@@ -333,7 +356,7 @@ def main() -> int:
 
     print("\nReplay it with:\n")
     print(f"  python -m whetstone replay --ticks {ticks_path} \\")
-    print(f"      --config {args.config} --assumptions {manifest_path} \\")
+    print(f"      --config {config_path} --assumptions {manifest_path} \\")
     print(f"      --out {out / 'replay'} \\")
     print(f"      --start {start.isoformat()} --end {end.isoformat()}")
     return 0

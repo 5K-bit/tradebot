@@ -7,6 +7,11 @@ __pycache__/
 *.py[cod]
 .venv/
 
+# Editable-install artefacts (pip install -e .)
+*.egg-info/
+build/
+dist/
+
 # Account number and server, remembered by run.ps1. Per-machine, and
 # nobody else needs it. The password is never written here.
 account.local.txt

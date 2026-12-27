@@ -12,11 +12,14 @@ All notable changes to this project are documented here. The format follows
 - `safety.default_mode: ASK`, which asks at startup whether to run PAPER, DEMO or LIVE instead of taking a fixed mode from the file. Enter chooses PAPER. The menu can move toward safety but never away from it: DEMO forces `require_demo_account`, and LIVE is offered only when the config already permits real money and then requires the word typed in full. Started without a terminal it refuses and names `--mode`, rather than blocking on `input()`.
 - `--mode paper|demo|live` on `trader.py`, and `-Mode` on `run.ps1` (untested PowerShell).
 - `docs/first-replay-run.md`: runbook for the first real export and replay, including the warm-up the engine needs, the DST-safe date windows, and why a MetaQuotes-Demo dataset overstates results.
+- `pyproject.toml`, so `python -m pip install -e .` puts `whetstone` and `lathe-export` on the PATH and they run from any directory. Editable, so `git pull` updates them. `tests/test_packaging.py` keeps the module list complete, because a root module left out of it installs cleanly and then fails on first use.
+- `lathe-export` falls back to the `config.yaml` beside the code when the current directory has none, and prints which file it used. On the PATH, a bare default of `config.yaml` otherwise means whatever folder the shell is standing in.
 
 ### Fixed
 
 - `describe_mode` reported DEMO as "orders go to the broker with real money". With the demo guard holding that is false; DEMO and LIVE are now described distinctly. The existing test passed either way, because "no real money" contains "real money", and is now precise.
 - `export_ticks.py` greets a missing MetaTrader5 with a sentence rather than a traceback, as `preflight.py` already did.
+- `requirements.txt` now declares `tzdata`. `sessions.py` resolves `America/New_York` through `zoneinfo` and Windows ships no tz database, so a fresh Windows install raised `ZoneInfoNotFoundError` at the first session check. `whetstone/requirements-replay.txt` already declared it; the bot needs it just as much.
 
 ## [0.1.0] - 2026-11-02
 
