@@ -159,6 +159,11 @@ def write_rows(rows, path: Path, digits: dict) -> int:
 
 # --- the terminal half ------------------------------------------------------
 
+# Lives in config_schema so trader.py shares it: every command installed on
+# PATH has the same problem, and two copies would drift.
+resolve_config = schema.resolve_config
+
+
 def parse_day(text: str) -> datetime:
     """
     A bare date means midnight UTC; a full timestamp is taken as given.
@@ -225,7 +230,9 @@ def main() -> int:
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
 
-    cfg = yaml.safe_load(Path(args.config).read_text(encoding="utf-8"))
+    config_path = resolve_config(args.config)
+    print(f"[export] config: {config_path}")
+    cfg = yaml.safe_load(config_path.read_text(encoding="utf-8"))
     symbols = args.symbols or cfg.get("symbols") or []
     if not symbols:
         raise SystemExit("no symbols given and none in the config")
@@ -247,7 +254,7 @@ def main() -> int:
     pinned = schema.broker_offset(cfg)
     if pinned is not None and float(pinned) != float(broker_offset):
         raise SystemExit(
-            f"broker.utc_offset_hours in {args.config} says {pinned:+.0f} but "
+            f"broker.utc_offset_hours in {config_path} says {pinned:+.0f} but "
             f"the server reports {broker_offset:+.0f}, and whetstone refuses a "
             f"dataset that disagrees with its config. Set it to 'auto' (it is "
             f"derived at runtime anyway) or correct it to {broker_offset:+.0f}.")
@@ -333,7 +340,7 @@ def main() -> int:
 
     print("\nReplay it with:\n")
     print(f"  python -m whetstone replay --ticks {ticks_path} \\")
-    print(f"      --config {args.config} --assumptions {manifest_path} \\")
+    print(f"      --config {config_path} --assumptions {manifest_path} \\")
     print(f"      --out {out / 'replay'} \\")
     print(f"      --start {start.isoformat()} --end {end.isoformat()}")
     return 0

@@ -1,0 +1,57 @@
+# Packaging exists for one reason: so `whetstone` and `lathe-export` work from
+# any directory, rather than only from a shell sitting in this folder.
+#
+# Install it editable, which points the commands at this working copy:
+#
+#     python -m pip install -e .
+#
+# `git pull` then updates the commands too - there is nothing to reinstall
+# unless the dependencies below change.
+
+[build-system]
+# 77 is where a plain SPDX license string is understood; the older table form it
+# replaces is deprecated and unsupported after 2027-02-18. Note that an older
+# setuptools REJECTS the string outright rather than warning, so this needs pip's
+# normal build isolation - `--no-build-isolation` on a system setuptools below 77
+# fails with a schema error about project.license. Nothing in CI builds the
+# package (tests.yml installs requirements; release.yml uses git archive), so
+# this only affects a deliberate no-isolation build.
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "lathe"
+version = "0.1.0"
+description = "Lathe trading bot and the Whetstone research tools"
+requires-python = ">=3.10"
+license = "Apache-2.0"
+# MetaTrader5 is deliberately absent: it is Windows-only, and the research
+# tools neither import it nor need it. requirements.txt carries it for the bot.
+# tzdata because sessions.py asks zoneinfo for America/New_York and Windows
+# ships no tz database of its own, so without it the first session check raises.
+dependencies = ["numpy>=1.26", "PyYAML>=6.0", "tzdata>=2024.1"]
+
+[project.scripts]
+whetstone = "whetstone.__main__:main"
+lathe-export = "export_ticks:main"
+# trader:cli, never trader:main - see cli()'s docstring. The generated wrapper
+# passes no arguments, and main() defaults to none, so the script would have
+# started in the config's mode and ignored --mode entirely.
+lathe = "trader:cli"
+
+[tool.setuptools]
+packages = ["whetstone"]
+# The engine's own modules sit at the repository root and are imported by name
+# (whetstone/replay.py does `import config_schema`), so they have to ship too.
+# Without this the install succeeds and then fails on first use.
+# Every root module ships, not just the ones an entry point names directly:
+# they import each other by bare name, and a missing one installs cleanly and
+# then fails at first use. tests/test_packaging.py keeps this list complete.
+py-modules = [
+    "branding", "config_schema", "export_ticks", "indicators", "journal",
+    "mode_select", "mt5_connector", "preflight", "protection", "regime",
+    "risk_manager", "schedule_times", "scoring", "sessions", "setups",
+    "single_instance",
+    "state",
+    "trade_management", "trader",
+]

@@ -14,6 +14,7 @@ lookback so wide no swing can form, both produce a bot that looks healthy and
 takes no trades.
 """
 from dataclasses import dataclass
+from pathlib import Path
 
 TIMEFRAME_SECONDS = {"M1": 60, "M5": 300, "M15": 900, "M30": 1800,
                      "H1": 3600, "H4": 14400, "D1": 86400}
@@ -45,6 +46,27 @@ def _first(cfg, paths, default=None):
         if value is not None:
             return value
     return default
+
+
+def resolve_config(path="config.yaml") -> Path:
+    """
+    Find the config, whether or not the shell is standing in the repository.
+
+    Installed on PATH, `lathe`, `lathe-export` and friends run from anywhere,
+    and a default of "config.yaml" then means "a file in whatever folder I
+    happen to be in" - which is usually missing and, worse, might be somebody
+    else's. A name that does not resolve against the current directory is
+    tried next to the code, and the caller says which one it used.
+    """
+    here = Path(path)
+    if here.exists():
+        return here.resolve()
+    beside = Path(__file__).resolve().parent / path
+    if beside.exists():
+        return beside
+    raise SystemExit(
+        f"cannot find {path!r}, either in {Path.cwd()} or beside the code in "
+        f"{Path(__file__).resolve().parent}. Pass a full path.")
 
 
 @dataclass

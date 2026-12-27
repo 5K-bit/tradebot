@@ -3,3 +3,7 @@
 numpy>=1.26
 PyYAML>=6.0
 pytest>=8.0
+
+# Reads pyproject.toml in tests/test_packaging.py. The standard library grew
+# tomllib in 3.11, so this is only needed on 3.10, which CI still runs.
+tomli>=2.0; python_version < "3.11"

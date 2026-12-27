@@ -267,6 +267,20 @@ such changes. Re-run the interval to refresh its snapshot.
 
 Automated tests and synthetic cases verify software behavior, not profitability.
 No historical broker dataset or cost schedule has been evaluated in this session.
-The next operational dependency is your historical bid/ask export, conversions,
-and broker costs, followed by decision/fill comparison against Windows/MT5 demo.
-There is no model connection left to configure.
+
+The export tooling now exists. `export_ticks.py` produces the CSV and the
+assumptions manifest this engine consumes, including the quote-to-account
+conversions section 1 requires, and it refuses a range crossing a DST change
+rather than carrying two broker offsets in one dataset. Its pure logic is
+covered by tests that round trip through this engine's own loader and through
+`run_replay`. Its MetaTrader5 calls are NOT exercised: no terminal was
+available where it was written, so the first real run prints its first tick for
+checking against the terminal's chart.
+
+The remaining operational dependencies are therefore to run that export against
+a real terminal, replay a real dataset, and compare decisions and fills against
+Windows/MT5 demo. [docs/first-replay-run.md](../docs/first-replay-run.md) is the
+runbook for the first two. A dataset exported from MetaQuotes-Demo will overstate
+results, because that feed's spread is synthetic; treat such a run as an
+optimistic ceiling rather than a forecast. There is no model connection left to
+configure.

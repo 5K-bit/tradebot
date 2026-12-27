@@ -1,3 +1,9 @@
 MetaTrader5>=5.0.45
 numpy>=1.26
 PyYAML>=6.0
+
+# sessions.py resolves America/New_York through zoneinfo, and Windows has no tz
+# database of its own. whetstone/requirements-replay.txt already declared this;
+# the bot needs it just as much, and without it the first session check raises
+# ZoneInfoNotFoundError.
+tzdata>=2024.1
